@@ -28,14 +28,11 @@
   };
   function getDef(node) { if (node.toolId === '__text__') return TEXT_DEF; if (node.toolId === '__note__') return null; return MBT.getTool(node.toolId); }
   var CAT_CLASS = { 'Cleanup & Format': 'cat-clean', 'Sequence Tools': 'cat-seq', 'Calculators': 'cat-calc' };
-  // Coding-canvas categories each get their own colour so they're easy to spot.
-  var CODE_CAT_CLASS = { 'Paths': 'cat-path', 'FASTQ': 'cat-fastq', 'Reads / QC': 'cat-reads', 'Align': 'cat-align', 'Loop': 'cat-loop', 'BAM / SAM': 'cat-bam', 'QC / Trim': 'cat-qc', 'Docker': 'cat-docker', 'Output': 'cat-output' };
   function catClass(node) {
     if (node.toolId === '__text__') return 'cat-input';
     if (node.toolId === '__note__') return 'cat-note';
-    var def = getDef(node); if (!def) return 'cat-code';
-    if (def.group === 'code') return CODE_CAT_CLASS[def.category] || 'cat-code';
-    return CAT_CLASS[def.category] || 'cat-code';
+    var def = getDef(node);
+    return def && CAT_CLASS[def.category] || '';
   }
 
   /* ---- state ------------------------------------------------------------- */
@@ -281,7 +278,10 @@
     Object.keys(graph.nodes).forEach(function (id) { renderNode(graph.nodes[id]); });
     evaluate(); updateDisplays();
     Object.keys(graph.nodes).forEach(function (id) { updateNodeVisibility(graph.nodes[id]); });
-    if (els.status) els.status.textContent = Object.keys(graph.nodes).length + ' nodes · ' + graph.wires.length + ' connections';
+    if (els.status) {
+      var count = Object.keys(graph.nodes).length, wires = graph.wires.length;
+      els.status.textContent = count + (count === 1 ? ' node' : ' nodes') + ' · ' + wires + (wires === 1 ? ' connection' : ' connections');
+    }
     redrawWires(); scheduleSave();
   }
   function updateDisplays() {
@@ -563,7 +563,7 @@
   function openAddMenu(x, y, spawnPos) {
     closeAddMenu();
     var menu = el('div', { class: 'wf-menu', id: 'wfAddMenu' });
-    var search = el('input', { class: 'wf-menu-search', type: 'text', placeholder: 'Search nodes…', spellcheck: 'false' });
+    var search = el('input', { class: 'wf-menu-search', type: 'search', 'aria-label': 'Search nodes', placeholder: 'Search nodes…', spellcheck: 'false' });
     var list = el('div', { class: 'wf-menu-list' });
     var items = [], heads = [];
     function spawn(toolId, label) {
@@ -579,7 +579,6 @@
     list.appendChild(item('Text / Sequence Input', '__text__')); list.appendChild(item('Note', '__note__'));
     var cats = MBT.categoriesFor(GROUP);
     cats.forEach(function (cat) { var tools = MBT.toolsByCategory(cat, GROUP); if (!tools.length) return; list.appendChild(head(cat)); tools.forEach(function (t) { list.appendChild(item(t.name, t.id)); }); });
-    if (!cats.length) list.appendChild(el('div', { class: 'wf-menu-empty' }, 'No ' + LABEL + ' tools yet — add them in assets/js/tools-code/ (see project.md).'));
     function applyFilter() {
       var q = search.value.trim().toLowerCase(), shown = 0;
       items.forEach(function (it) { var hit = !q || it.q.indexOf(q) !== -1; it.btn.style.display = hit ? '' : 'none'; if (hit) shown++; });
@@ -593,7 +592,7 @@
       else if (e.key === 'Escape') { e.preventDefault(); closeAddMenu(); }
     });
     menu.appendChild(search); menu.appendChild(list);
-    menu.style.left = Math.min(x, window.innerWidth - 250) + 'px'; menu.style.top = Math.min(y, window.innerHeight - 340) + 'px';
+    menu.style.left = Math.max(4, Math.min(x, window.innerWidth - 250)) + 'px'; menu.style.top = Math.max(4, Math.min(y, window.innerHeight - 340)) + 'px';
     document.body.appendChild(menu); setTimeout(function () { document.addEventListener('mousedown', outsideMenu); search.focus(); }, 0);
   }
   function outsideMenu(e) { if (!e.target.closest('#wfAddMenu')) closeAddMenu(); }
@@ -619,43 +618,12 @@
       el('div', {class: 'workspace-commands'}, [btn('New workspace', newProject), btn('Rename', renameProject),
         btn('Export JSON', exportJson), btn('Import JSON', importJson), DEMO ? btn('Load Example', loadExample) : null,
         btn('Clear canvas', function () { snapshot(); graph = {nodes: {}, wires: []}; setSelection([]); rebuildAll(); }),
-        btn('Delete workspace', deleteProject), btn('Shortcuts', toggleShortcuts)])]);
+        btn('Delete workspace', deleteProject), btn('Shortcuts', toggleShortcuts), btn('Activity log', MBT.log.open)])]);
     menu.addEventListener('click', function (e) { if (e.target.closest('button')) menu.open = false; });
     var bar = el('div', {class: 'wf-toolbar'}, [
       el('div', {class: 'wf-project-heading'}, [el('h1', null, LABEL), els.proj]), el('span', {class: 'spacer'}),
       add, btn('Tidy layout', autoArrange, 'Arrange by connections and actual node sizes'), els.undo, els.redo, menu]);
     updateHistoryButtons(); return bar;
-  }
-  function buildLibrary() {
-    var search = el('input', {type: 'search', class: 'library-filter', placeholder: 'Filter nodes', 'aria-label': 'Filter node library'});
-    var list = el('div', {class: 'library-list'}), groups = [];
-    function group(name, entries) {
-      var section = el('section', {}, el('h3', null, name)), items = [];
-      entries.forEach(function (t) {
-        var button = el('button', {type: 'button', title: t.description || t.name}, [el('span', null, t.name), el('span', {'aria-hidden': 'true'}, '+')]);
-        button.onclick = function () {
-          snapshot();
-          addOffset = (addOffset + 26) % 130;
-          var n = addNode(t.id, (45 - panX) / scale + addOffset, (35 - panY) / scale + addOffset);
-          rebuildAll(); setSelection([n.id]);
-        };
-        section.appendChild(button); items.push({button: button, text: (t.name + ' ' + (t.description || '') + ' ' + name).toLowerCase()});
-      });
-      groups.push({section: section, items: items}); list.appendChild(section);
-    }
-    group('Inputs & notes', [TEXT_DEF, {id: '__note__', name: 'Note'}]);
-    MBT.categoriesFor(GROUP).forEach(function (cat) { group(cat, MBT.toolsByCategory(cat, GROUP)); });
-    var empty = el('p', {hidden: true, class: 'muted'}, 'No nodes match your filter.');
-    search.oninput = function () {
-      var total = 0, q = search.value.trim().toLowerCase();
-      groups.forEach(function (g) {
-        var any = false;
-        g.items.forEach(function (it) { it.button.hidden = !it.text.includes(q); if (!it.button.hidden) { any = true; total++; } });
-        g.section.hidden = !any;
-      });
-      empty.hidden = total > 0;
-    };
-    return el('aside', {class: 'node-library', 'aria-label': 'Node library'}, [el('h2', null, 'Node library'), search, list, empty]);
   }
   function canvasTools() {
     els.zoom = el('span', {class: 'wf-zoom-label'}, '100%');
@@ -680,8 +648,7 @@
     var toolbar = buildToolbar(); canvas.appendChild(canvasTools());
     els.status = el('span', {class: 'canvas-status', role: 'status'});
     canvas.appendChild(els.status);
-    container.appendChild(el('div', {class: 'wf-page'}, [toolbar,
-      el('div', {class: 'bench-layout'}, [buildLibrary(), canvas])]));
+    container.appendChild(el('div', {class: 'wf-page'}, [toolbar, canvas]));
 
     canvas.addEventListener('mousemove', function (e) { lastMouseX = e.clientX; lastMouseY = e.clientY; });
     canvas.addEventListener('pointerdown', function (e) {

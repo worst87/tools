@@ -25,7 +25,7 @@
     MBT.categories.forEach(function (cat) {
       var tools = MBT.toolsByCategory(cat); if (!tools.length) return;
       var grid = el('div', { class: 'card-grid' }, tools.map(toolCard));
-      grids[cat] = { grid: grid, title: el('div', { class: 'cat-title' }, cat) };
+      grids[cat] = { grid: grid, title: el('h2', { class: 'cat-title' }, cat) };
       sections.push(grids[cat].title, grid);
     });
     function applyFilter() {
@@ -34,11 +34,8 @@
     }
     var empty = el('p', {class: 'directory-empty', hidden: true, role: 'status'}, 'No matching tools. Try a tool name or category.');
     search.addEventListener('input', function () { applyFilter(); empty.hidden = Object.values(grids).some(function (g) { return g.grid.style.display !== 'none'; }); });
-    var hero = el('div', { class: 'hero' }, [
-      el('div', {class: 'directory-title'}, [el('h1', null, 'Tool directory'), el('p', null, 'Sequence analysis, text cleanup and bench calculations.')]),
-      el('div', {class: 'hero-actions'}, [el('a', {class: 'btn btn-primary', href: '#/workflow'}, 'Open workflow')])
-    ]);
-    var wrap = el('div', { class: 'container view' }, [hero, el('div', { class: 'search-row' }, search), empty].concat(sections));
+    var header = el('div', { class: 'directory-header' }, [el('h1', null, 'Molecular biology tools'), search]);
+    var wrap = el('div', { class: 'container view directory' }, [header, empty].concat(sections));
     ui.clear(app); app.appendChild(wrap); app.appendChild(footer());
   }
   function toolCard(tool) {
@@ -56,39 +53,35 @@
     var header = el('div', { class: 'tool-header' }, [el('div', { class: 'crumb' }, [el('a', { href: '#/' }, 'Tools'), ' / ' + tool.category]), el('h1', null, tool.name), tool.description ? el('p', null, tool.description) : null]);
     var mount = el('div', null);
     var wrap = el('div', { class: 'container view' }, [header, mount, tool.note ? el('div', { class: 'notice', html: tool.note }) : null, buildDocPanel(tool),
-      el('p', { class: 'muted', style: 'margin-top:18px;font-size:.85rem' }, [el('a', { href: tool.group === 'code' ? '#/coding' : '#/workflow' }, 'Open ' + (tool.group === 'code' ? 'coding' : 'workflow') + ' canvas')])]);
+      el('p', { class: 'muted', style: 'margin-top:18px;font-size:.85rem' }, [el('a', { href: '#/workflow' }, 'Open workflow')])]);
     ui.clear(app); app.appendChild(wrap);
     ui.renderToolForm(tool, mount);
     app.appendChild(footer());
   }
   function buildDocPanel(tool) {
-    if (!tool.doc && !tool.code) return null;
-    var kids = [el('h3', { class: 'panel-title' }, 'How it works')];
-    if (tool.doc) kids.push(el('div', { class: 'doc-body', html: tool.doc }));
-    if (tool.code) kids.push(ui.codeBlock(tool.code));
-    kids[0] = el('summary', null, 'How it works'); return el('details', { class: 'panel doc-panel' }, kids);
+    if (!tool.doc) return null;
+    return el('details', { class: 'panel doc-panel' }, [el('summary', null, 'Method and assumptions'), el('div', {class: 'doc-body', html: tool.doc})]);
   }
 
   /* ---- about ------------------------------------------------------------- */
   function renderAbout() {
     setActiveNav('about');
     var wrap = el('div', { class: 'container view' }, [
-      el('div', { class: 'tool-header' }, [el('h1', null, 'About & how it works')]),
+      el('div', { class: 'tool-header' }, [el('h1', null, 'About Worst Toolkit')]),
       el('div', { class: 'panel', style: 'max-width:760px' }, [
-        el('p', null, SITE + ' gathers the small, everyday molecular biology tools you reach for constantly into one tidy, fast, no-login website.'),
-        el('h3', { style: 'margin-top:18px' }, 'Two ways to use it'),
-        el('p', null, [el('strong', null, '1. Single tools. '), 'Pick any tool from the home page. Type or paste on the left, copy the result on the right using its Copy button, and read the “How it works” notes for the method.']),
-        el('p', null, [el('strong', null, '2. Workflow builder. '), 'Open the Workflow tab to chain tools like nodes — pipe one tool’s output into several others, edit any input, multi-select and copy/paste nodes, and save named workspaces.']),
-        el('h3', { style: 'margin-top:18px' }, 'Typed connections'),
-        el('p', null, ['Every input and output is typed — ', el('span', { class: 'type-tag' }, 'text'), ' for sequences/strings, ', el('span', { class: 'type-tag' }, 'number'), ' for numeric values — so the builder only connects compatible sockets.']),
-        el('h3', { style: 'margin-top:18px' }, 'Accuracy'),
-        el('p', { class: 'muted' }, 'Translation uses the Standard Genetic Code. Primer Tm uses the SantaLucia (1998) nearest-neighbor model with a salt correction. Always sanity-check critical values against your instrument or vendor tool.')
+        el('h3', null, 'Working with tools'),
+        el('p', null, ['Open a tool from the ', el('a', {href: '#/'}, 'directory'), ' to use it on its own. In the workflow, select Add node or press Space to search. Drag from an output socket to a compatible input. Workspaces save in this browser.']),
+        el('button', {class: 'btn btn-sm', type: 'button', onclick: MBT.log.open}, 'Activity log'),
+        el('h3', null, 'Sequence data'),
+        el('p', null, 'Pasted sequences are processed in your browser. In Grab Flanking, Search reference sends your query to GGGenome. Fetch interval requests the selected coordinates from UCSC.'),
+        el('h3', null, 'Calculation methods'),
+        el('p', null, ['Each tool describes its units and assumptions under Method and assumptions. The ', el('a', {href: 'audit.html'}, 'node audit'), ' lists the reference checks and limitations for each tool.'])
       ])
     ]);
     ui.clear(app); app.appendChild(wrap); app.appendChild(footer());
   }
   function renderNotFound() { ui.clear(app); app.appendChild(el('div', { class: 'container view' }, [el('h1', null, 'Not found'), el('p', { class: 'muted' }, 'That page doesn’t exist. '), el('a', { class: 'btn', href: '#/' }, 'Back to tools')])); }
-  function footer() { return el('footer', { class: 'footer' }, el('div', { class: 'container' }, SITE + '  /  Molecular biology workbench. Pasted sequences are processed locally. Optional genome lookups use GGGenome and UCSC.')); }
+  function footer() { return el('footer', { class: 'footer' }, el('div', { class: 'container' }, [el('a', {href: '#/about'}, 'About Worst Toolkit'), ' · ', el('a', {href: 'audit.html'}, 'Methods and checks')])); }
 
   /* ---- router ------------------------------------------------------------ */
   function route() {
@@ -99,7 +92,11 @@
     if (MBT.log) MBT.log.event('Navigate: ' + (hash || '/'));
     if (parts[0] === 'tool' && parts[1]) return renderTool(parts[1]);
     if (parts[0] === 'workflow') { setActiveNav('workflow'); return MBT.workflow.mount(app, { group: 'bio', label: 'Workflow' }); }
-    if (parts[0] === 'coding') { setActiveNav('coding'); return MBT.workflow.mount(app, { group: 'code', storeKey: 'mbt-code-projects', label: 'Coding' }); }
+    if (parts[0] === 'coding') {
+      history.replaceState(null, '', '#/workflow');
+      setActiveNav('workflow');
+      return MBT.workflow.mount(app);
+    }
     if (parts[0] === 'about') return renderAbout();
     return renderHome();
   }

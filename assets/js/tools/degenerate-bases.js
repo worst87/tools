@@ -5,7 +5,7 @@
   var Bio = MBT.bio;
   function degenRe() { return new RegExp('[' + Bio.DEGENERATE_CODES.join('') + ']', 'g'); }
   function run(seq, action, fromBase, toBase) {
-    var s = Bio.lettersOnly(seq);
+    var s = Bio.sequence(seq);
     if (!s) return { report: '', result: '', count: 0 };
     var found = {}, total = 0, positions = {};
     for (var i = 0; i < s.length; i++) { var b = s[i]; if (Bio.isDegenerate(b)) { found[b] = (found[b] || 0) + 1; total++; (positions[b] = positions[b] || []).push(i + 1); } }
@@ -24,7 +24,7 @@
   function isSpecific(v) { return v.action === 'specific'; }
   MBT.registerTool({
     id: 'degenerate-bases', name: 'Degenerate Base Finder/Replacer', category: 'Sequence Tools',
-    description: 'Find IUPAC degenerate bases (non-ACGT) and optionally replace them — handy when a tool rejects ambiguity codes.',
+    description: "Locate, replace or remove IUPAC ambiguity codes.",
     inputs: [
       { name: 'seq', label: 'Sequence', control: 'textarea', rows: 6, placeholder: 'Paste DNA/RNA…' },
       { name: 'action', label: 'Action', control: 'select', default: 'report', socket: false, options: [

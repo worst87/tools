@@ -1,7 +1,7 @@
 /* Ligation Calculator — insert mass for a target insert:vector molar ratio. */
 (function () {
   function calc(vectorNg, vectorBp, insertBp, ratio) {
-    if (!(vectorNg > 0) || !(vectorBp > 0) || !(insertBp > 0) || !(ratio > 0)) return { insertNg: NaN, summary: 'Enter positive values for vector mass, both lengths, and the molar ratio.' };
+    if (!Number.isSafeInteger(+vectorBp) || !Number.isSafeInteger(+insertBp) || !Number.isFinite(+vectorNg) || !Number.isFinite(+ratio) || !(vectorNg > 0) || !(vectorBp > 0) || !(insertBp > 0) || !(ratio > 0)) return { insertNg: NaN, summary: 'Enter positive mass and molar ratio, and positive whole lengths in bp.' };
     var insertNg = ratio * vectorNg * (insertBp / vectorBp);
     return { insertNg: +insertNg.toPrecision(4), summary: [
       'Insert needed: ' + (+insertNg.toPrecision(4)) + ' ng', '',

@@ -4,9 +4,9 @@
   var Bio = MBT.bio;
   function run(a, b, sep, order, clean) {
     var A = String(a == null ? '' : a), B = String(b == null ? '' : b);
-    if (clean) { A = Bio.lettersOnly(A); B = Bio.lettersOnly(B); }
+    if (clean) { A = Bio.lettersOnly(Bio.recordBody(A, "input A")); B = Bio.lettersOnly(Bio.recordBody(B, "input B")); }
     var first = order === 'BA' ? B : A, second = order === 'BA' ? A : B;
-    var result = first + (sep == null ? '' : sep) + second;
+    var result = first + (first && second && sep != null ? sep : '') + second;
     return { result: result, length: result.length };
   }
   MBT.registerTool({

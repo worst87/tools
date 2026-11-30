@@ -7,7 +7,7 @@ MBT.registerTool({
   id: 'scratchpad',
   name: 'Scratchpad',
   category: 'Cleanup & Format',
-  description: 'A free rich-text notebook to jot, trim, bold or highlight sequences. Outputs the plain text.',
+  description: "Edit and annotate text, then pass the plain text to another node.",
   inputs: [
     { name: 'content', label: 'Notebook', control: 'richtext', type: 'text', socket: true,
       hint: 'Type or paste freely. B / ▤ / ⌫ bold, highlight or clear; ↕ toggles auto-fit. Drag the editor edge (or any node border when selected) to resize.' }

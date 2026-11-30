@@ -5,7 +5,7 @@ MBT.registerTool({
   id: 'clean-sequence',
   name: 'Clean Sequence / Text',
   category: 'Cleanup & Format',
-  description: 'Clean numbered sequence lines, remove a FASTA header, or normalize pasted text.',
+  description: "Remove numbering or a FASTA header. Adjust spacing and letter case.",
   inputs: [
     { name: 'text', label: 'Text or sequence', control: 'textarea', rows: 7, required: true,
       placeholder: '1 atgcatgcat gcatgcatgc\n61 ...', hint: 'Paste a sequence or text to clean.' },
@@ -44,9 +44,9 @@ MBT.registerTool({
   compute: function (inp) {
     var s = String(inp.text == null ? '' : inp.text), n0 = s.length;
     if (inp.stripHeader) {
-      var records = s.match(/^\s*>[^\r\n]*/gm) || [];
-      if (records.length > 1) throw Error('Paste one FASTA record at a time to keep sequence boundaries.');
-      s = s.replace(/^\s*>[^\r\n]*(?:\r?\n|$)/m, '');
+      s = MBT.bio.recordBody(s, 'the text');
+    } else if (/^\s*>/m.test(s) && inp.removeSymbols && inp.whitespace === 'all') {
+      throw Error('FASTA header detected. Choose the Single FASTA preset or enable Remove FASTA header.');
     }
     if (inp.removeNumbers) s = s.replace(/[0-9]/g, '');
     if (inp.removeSymbols) s = s.replace(/[^A-Za-z0-9\s]/g, '');   // keep letters, digits, whitespace

@@ -17,7 +17,7 @@
   }
   MBT.registerTool({
     id: 'sequence-find', name: 'Sequence Find', category: 'Sequence Tools',
-    description: 'Find a motif/primer/site with mismatches and IUPAC degenerate bases (e.g. NGG); highlights matches and reports positions.',
+    description: "Locate overlapping motif matches by position and strand.",
     inputs: [
       { name: 'seq', label: 'Sequence to search', control: 'textarea', rows: 6, placeholder: 'Paste DNA/RNA…' },
       { name: 'query', label: 'Query / motif', control: 'text', placeholder: 'e.g. NGG (PAM), GAATTC, a primer…' },
@@ -37,7 +37,7 @@
       '<p><strong>Degenerate bases.</strong> Query and sequence may use IUPAC codes; a position matches when the ' +
       'two bases’ allowed sets overlap, so <code>NGG</code> matches AGG/CGG/GGG/TGG with zero mismatches.</p>' +
       '<p><strong>Method.</strong> Hamming distance per window using an IUPAC overlap test; the reverse strand ' +
-      'is searched by matching reverseComplement(query) against the forward sequence (positions stay in original coordinates).</p>',
+      'is searched against the forward sequence. Coordinates are 1-based and inclusive. The count is per strand, so a palindrome can give two hits at one locus. U is displayed as T.</p>',
     code: "for (i) { mm = count(k => !iupacOverlap(query[k], seq[i+k]));\n" +
       "  if (mm <= allowed) record({start:i+1, end:i+L, mm}); }\n" +
       "highlight: wrap every matched position range in <mark>…</mark>"
