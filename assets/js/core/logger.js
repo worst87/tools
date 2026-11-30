@@ -11,14 +11,13 @@ window.MBT = window.MBT || {};
 (function (MBT) {
   'use strict';
   var MAX = 500, entries = [], errorCount = 0;
-  var launchBtn, badgeEl, overlay, listEl, countEl, filter = 'all';
+  var overlay, listEl, countEl, filter = 'all';
 
   function stamp() { var d = new Date(); return d.toTimeString().slice(0, 8); }
   function add(level, msg, detail) {
     var e = { t: stamp(), level: level, msg: String(msg), detail: detail != null ? String(detail) : '' };
     entries.push(e); if (entries.length > MAX) entries.shift();
     if (level === 'error') { errorCount++; }
-    updateBadge();
     if (overlay && overlay.style.display !== 'none') renderList();
     return e;
   }
@@ -27,20 +26,13 @@ window.MBT = window.MBT || {};
     event: function (m, d) { return add('event', m, d); },
     warn: function (m, d) { return add('warn', m, d); },
     error: function (m, d) { return add('error', m, d); },
+    open: open,
     all: function () { return entries.slice(); },
-    clear: function () { entries.length = 0; errorCount = 0; updateBadge(); renderList(); }
+    clear: function () { entries.length = 0; errorCount = 0; renderList(); }
   };
 
   function elf(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 
-  function build() {
-    if (launchBtn || !document.body) return;
-    launchBtn = elf('button', 'mbt-log-launch', '⚑ Log');
-    badgeEl = elf('span', 'mbt-log-badge', '0'); badgeEl.style.display = 'none';
-    launchBtn.appendChild(badgeEl);
-    launchBtn.addEventListener('click', open);
-    document.body.appendChild(launchBtn);
-  }
   function buildPanel() {
     overlay = elf('div', 'mbt-log-overlay'); overlay.style.display = 'none';
     var panel = elf('div', 'mbt-log-panel');
@@ -83,11 +75,6 @@ window.MBT = window.MBT || {};
       listEl.appendChild(row);
     }
   }
-  function updateBadge() {
-    if (!badgeEl) return;
-    if (errorCount > 0) { badgeEl.textContent = errorCount; badgeEl.style.display = ''; launchBtn.classList.add('has-errors'); }
-    else { badgeEl.style.display = 'none'; if (launchBtn) launchBtn.classList.remove('has-errors'); }
-  }
   function open() { if (!overlay) buildPanel(); overlay.style.display = 'flex'; renderList(); }
   function close() { if (overlay) overlay.style.display = 'none'; }
 
@@ -104,8 +91,6 @@ window.MBT = window.MBT || {};
     add('error', (ev.message || 'Script error') + where);
   });
   window.addEventListener('unhandledrejection', function (ev) { var r = ev.reason; add('error', 'Unhandled rejection: ' + ((r && r.message) || r)); });
-
-  if (document.readyState !== 'loading') build(); else document.addEventListener('DOMContentLoaded', build);
 
   MBT.log = Log;
   Log.info('Activity log ready.');

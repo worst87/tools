@@ -4,10 +4,10 @@
   function isBlank(v) { return v === '' || v == null; }
   function calc(length, type, ng, pmol) {
     var mw = MW[type] || 650;
-    if (!(length > 0)) return { result: NaN, summary: 'Enter a positive length.' };
+    if (!Number.isSafeInteger(+length) || !(length > 0)) return { result: NaN, summary: 'Enter a positive whole length in bp or nt.' };
     var haveNg = !isBlank(ng), havePmol = !isBlank(pmol);
     if (haveNg === havePmol) return { result: NaN, summary: 'Enter exactly one of mass (ng) or moles (pmol); leave the other blank to solve for it.' };
-    if ((haveNg && !(Number(ng) >= 0)) || (havePmol && !(Number(pmol) >= 0))) return {result: NaN, summary: 'Enter a nonnegative mass or molar amount.'};
+    if ((haveNg && (!Number.isFinite(+ng) || +ng < 0)) || (havePmol && (!Number.isFinite(+pmol) || +pmol < 0))) return {result: NaN, summary: 'Enter a nonnegative mass or molar amount.'};
     var outNg, outPmol;
     if (haveNg) { outNg = Number(ng); outPmol = ng * 1000 / (length * mw); } else { outPmol = Number(pmol); outNg = pmol * length * mw / 1000; }
     var molecules = outPmol * 1e-12 * AVOGADRO, solvedVal = haveNg ? outPmol : outNg;
@@ -22,7 +22,7 @@
     id: 'mass-moles',
     name: 'DNA Mass ⇄ Moles',
     category: 'Calculators',
-    description: 'Convert between ng and pmol for DNA/RNA of a known length. Leave one blank to solve.',
+    description: "Convert between nanograms and picomoles using molecule type and length.",
     inputs: [
       { name: 'length', label: 'Length', control: 'number', default: 1000, min: 1, step: 'any', hint: 'bp for dsDNA, nt for single-stranded.' },
       { name: 'type', label: 'Molecule type', control: 'select', default: 'dsDNA', options: [

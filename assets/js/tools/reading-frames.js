@@ -8,7 +8,8 @@
   var Bio = MBT.bio;
 
   function analyse(seq, isRna) {
-    var fwd = Bio.lettersOnly(seq);
+    var input = Bio.sequence(seq);
+    var fwd = isRna ? Bio.transcribe(input) : Bio.reverseTranscribe(input);
     if (!fwd) return { report: '', protein: '', orf: '', frames: '' };
     var rev = Bio.reverseComplement(fwd, isRna), n = fwd.length;
     var orfs = Bio.findOrfs(fwd, isRna);
@@ -27,15 +28,15 @@
       var start3 = o.dna.slice(0, 3), stop3 = o.dna.slice(-3);
       var marked = '[' + start3 + ']' + o.dna.slice(3, -3) + '[' + stop3 + ']';
       report = [
-        'Longest ORF — frame ' + o.frame + ', nt ' + o.ntStart + '–' + o.ntEnd +
-          '  (' + o.dna.length + ' nt → ' + (o.protein.length) + ' aa incl. stop)' + (plus ? '' : '  [on reverse strand]'),
+        'Longest ORF — frame ' + o.frame + ', forward coordinates ' + o.ntStart + '–' + o.ntEnd +
+          '  (' + o.dna.length + ' nt → ' + (o.protein.length - 1) + ' aa + stop)' + (plus ? '' : '  [on reverse strand]'),
         'Start codon: ' + start3 + '   Stop codon: ' + stop3,
         '',
-        "5′ flank / UTR (" + pre.length + ' nt): ' + (pre || '—'),
+        "5′ flank (" + pre.length + ' nt): ' + (pre || '—'),
         'ORF: ' + marked,
         'Protein: ' + o.protein,
-        "3′ flank / UTR (" + post.length + ' nt): ' + (post || '—'),
-        (orfs.length > 1 ? '\n(' + (orfs.length - 1) + ' other, shorter ORF(s) also found.)' : '')
+        "3′ flank (" + post.length + ' nt): ' + (post || '—'),
+        (orfs.length > 1 ? '\n(' + (orfs.length - 1) + ' other candidate ORF(s) also found.)' : '')
       ].join('\n');
     }
 
@@ -53,30 +54,22 @@
     id: 'reading-frames',
     name: 'ORF Finder & Reading Frames',
     category: 'Sequence Tools',
-    description: 'Finds the longest open reading frame (start→stop) and shows all 6 frames. Marks the start & stop codons.',
+    description: "Read six frames and locate the longest complete candidate ORF.",
     inputs: [
-      { name: 'seq', label: 'Sequence', control: 'textarea', rows: 6, placeholder: 'Paste DNA or RNA (UTRs and all)…' },
+      { name: 'seq', label: 'Sequence', control: 'textarea', rows: 6, placeholder: 'Paste a linear DNA or RNA sequence…' },
       { name: 'type', label: 'Input is', control: 'select', default: 'DNA', options: [
         { value: 'DNA', label: 'DNA' }, { value: 'RNA', label: 'RNA' }
       ] }
     ],
     outputs: [
-      { name: 'report', label: 'Best ORF (start/stop marked)', type: 'text', mono: true },
+      { name: 'report', label: 'Longest candidate ORF', type: 'text', mono: true },
       { name: 'protein', label: 'ORF protein (for chaining)', type: 'text', mono: true },
       { name: 'orf', label: 'ORF nucleotides (for chaining)', type: 'text', mono: true },
       { name: 'frames', label: 'All six frames', type: 'text', mono: true }
     ],
     compute: function (inp) { return analyse(inp.seq, inp.type === 'RNA'); },
-    doc: '<p>A real transcript has untranslated regions (UTRs) before and after the coding sequence, so ' +
-      'the protein does not necessarily start at base 1. This tool therefore <strong>scans for the actual ' +
-      'coding region</strong> rather than blindly translating from the start.</p>' +
-      '<p><strong>What “frame” means.</strong> There are three ways to chop a strand into triplets ' +
-      '(starting at base 1, 2 or 3) — those are frames <code>+1, +2, +3</code>. The opposite ' +
-      '(reverse-complement) strand gives three more, <code>−1, −2, −3</code>. Six in total.</p>' +
-      '<p><strong>How the ORF is found.</strong> In every frame the tool looks for a start codon ' +
-      '(<code>AUG</code>/<code>ATG</code>) and reads until the next stop (<code>UAA/UAG/UGA</code>). The ' +
-      'longest such open reading frame is reported with its start and stop codons in [brackets], the 5′ and ' +
-      '3′ flanks (your UTRs), and the translated protein. Other shorter ORFs are noted.</p>',
+    doc: '<p>Searches all six frames of a linear sequence under NCBI genetic code 1. Reports the longest complete candidate from ATG (AUG) to a definite in-frame stop. Nested starts within that interval are skipped. A codon that could be either a stop or a residue interrupts the candidate.</p>' +
+      '<p>Coordinates are 1-based and inclusive on the supplied strand. The flanks and translation read in the candidate’s direction. Establishing a coding region or UTR requires independent biological evidence.</p>',
     code: "// scan all 6 frames for ATG…stop, keep the longest\n" +
       "for (strand of [fwd, revComp]) for (f of [0,1,2])\n" +
       "  for (i=f; i+3<=strand.length; i+=3)\n" +

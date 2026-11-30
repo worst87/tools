@@ -10,15 +10,7 @@
   });
 
   function parse(text, label) {
-    var lines = String(text || '').trim().split(/\r?\n/);
-    if (/^\s*>/.test(lines[0])) lines.shift();
-    if (lines.some(function (line) { return /^\s*>/.test(line); })) {
-      throw Error('Paste one FASTA record at a time in ' + label + '.');
-    }
-    var dna = lines.join('').replace(/[\s0-9]/g, '').toUpperCase().replace(/U/g, 'T');
-    var bad = dna.match(/[^ACGTRYSWKMBDHVN]/);
-    if (bad) throw Error('Unrecognized character “' + bad[0] + '” in ' + label + '.');
-    return dna;
+    return Bio.sequence(text, false, label).replace(/U/g, 'T');
   }
 
   function scan(text, motif, max, both) {

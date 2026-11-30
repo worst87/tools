@@ -19,7 +19,6 @@
       <nav class="nav-links" aria-label="Main navigation">
         <a href="#/" data-route="home">Directory</a>
         <a href="#/workflow" data-route="workflow">Workflow</a>
-        <a href="#/coding" data-route="coding">Coding</a>
         <a href="#/about" data-route="about">About</a>
         <button class="theme-toggle" id="themeToggle" title="Toggle light/dark" aria-label="Toggle light and dark theme">◐</button>
       </nav>
@@ -55,20 +54,6 @@
   <script src="assets/js/tools/mass-moles.js"></script>
   <script src="assets/js/tools/gibson.js"></script>
   <script src="assets/js/tools/master-mix.js"></script>
-  <!-- tools: Coding / WSL canvas (group:'code') — framework helper loads first,
-       then one line per tool. See assets/js/tools-code/README.md for the recipe. -->
-  <script src="assets/js/tools-code/_codelib.js"></script>
-  <script src="assets/js/tools-code/wsl-path.js"></script>
-  <script src="assets/js/tools-code/fastq.js"></script>
-  <script src="assets/js/tools-code/seqkit.js"></script>
-  <script src="assets/js/tools-code/loop.js"></script>
-  <script src="assets/js/tools-code/align.js"></script>
-  <script src="assets/js/tools-code/samtools.js"></script>
-  <script src="assets/js/tools-code/samtools-stats.js"></script>
-  <script src="assets/js/tools-code/bam-to-csv.js"></script>
-  <script src="assets/js/tools-code/docker-run.js"></script>
-  <script src="assets/js/tools-code/script-out.js"></script>
-  <!-- workflow engine (powers BOTH the Workflow and Coding canvases) + app shell -->
   <script src="assets/js/workflow/workflow.js"></script>
   <script src="assets/js/app.js"></script>
 </body>

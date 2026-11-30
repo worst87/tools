@@ -20,6 +20,21 @@
   /* ---- basic cleaning ---------------------------------------------------- */
   Bio.lettersOnly = function (s) { return String(s || '').replace(/[^A-Za-z]/g, '').toUpperCase(); };
 
+  // A single FASTA record can have wrapped or numbered sequence lines.
+  Bio.recordBody = function (value, label) {
+    var body = String(value == null ? '' : value).replace(/^\s*>[^\r\n]*(?:\r\n?|\n|$)/, '');
+    if (/^[ \t]*>/m.test(body)) {
+      throw Error('Paste one FASTA record at a time in ' + (label || 'the sequence') + '.');
+    }
+    return body;
+  };
+  Bio.sequence = function (value, protein, label) {
+    var seq = Bio.recordBody(value, label).replace(/[\s0-9]/g, '').toUpperCase();
+    var bad = seq.match(protein ? /[^A-Z*]/ : /[^ACGTURYSWKMBDHVN]/);
+    if (bad) throw Error('Unrecognized character “' + bad[0] + '” in ' + (label || 'the sequence') + '.');
+    return seq;
+  };
+
   /* ---- IUPAC degenerate codes ------------------------------------------- */
   // Each code maps to the set of standard bases it represents (DNA alphabet).
   var IUPAC = {
@@ -77,6 +92,21 @@
   };
   Bio.CODON_TABLE = CODON_TABLE;
 
+  var ambiguousCodons = {};
+  function codonMeaning(codon) {
+    if (CODON_TABLE[codon]) return CODON_TABLE[codon];
+    if (ambiguousCodons[codon]) return ambiguousCodons[codon];
+    var meanings = new Set();
+    var choices = codon.split('').map(function (base) { return IUPAC[base] || ''; });
+    for (var a of choices[0]) for (var b of choices[1]) for (var c of choices[2]) {
+      meanings.add(CODON_TABLE[(a + b + c).replace(/T/g, 'U')]);
+    }
+    // '?' distinguishes a possible stop when looking for complete ORFs.
+    var result = meanings.size === 1 ? meanings.values().next().value : meanings.has('*') ? '?' : 'X';
+    ambiguousCodons[codon] = result;
+    return result;
+  }
+
   var AA_THREE = {
     A: 'Ala', R: 'Arg', N: 'Asn', D: 'Asp', C: 'Cys', E: 'Glu', Q: 'Gln', G: 'Gly', H: 'His', I: 'Ile',
     L: 'Leu', K: 'Lys', M: 'Met', F: 'Phe', P: 'Pro', S: 'Ser', T: 'Thr', W: 'Trp', Y: 'Tyr', V: 'Val', '*': 'Stop'
@@ -90,7 +120,8 @@
     var codons = [], protein = '';
     for (var i = 0; i + 3 <= rna.length; i += 3) {
       var codon = rna.substr(i, 3);
-      var aa = CODON_TABLE[codon] || 'X';
+      var aa = codonMeaning(codon);
+      if (aa === '?') aa = 'X';
       var isStop = aa === '*';
       codons.push({ codon: codon, aa: aa, isStart: codon === 'AUG', isStop: isStop, index: i });
       protein += aa;
@@ -119,24 +150,20 @@
     [['+', fwd], ['-', rev]].forEach(function (dir) {
       var strand = dir[0], s = dir[1];
       for (var f = 0; f < 3; f++) {
+        var start = -1;
         for (var i = f; i + 3 <= s.length; i += 3) {
-          if (s.substr(i, 3).replace(/U/g, 'T') === 'ATG' || Bio.transcribe(s.substr(i, 3)) === 'AUG') {
-            // walk to stop
-            for (var j = i; j + 3 <= s.length; j += 3) {
-              var aa = CODON_TABLE[Bio.transcribe(s.substr(j, 3))];
-              if (aa === '*') {
-                var dna = s.slice(i, j + 3);
-                var sStart = i, sEnd = j + 3; // 0-based on strand s
-                var ntStart, ntEnd;
-                if (strand === '+') { ntStart = sStart + 1; ntEnd = sEnd; }
-                else { ntStart = n - sEnd + 1; ntEnd = n - sStart; }
-                orfs.push({ frame: strand + (f + 1), ntStart: ntStart, ntEnd: ntEnd,
-                  dna: dna, protein: Bio.translate(dna).protein });
-                i = j;                  // continue scanning after this ORF
-                break;
-              }
-            }
+          var codon = s.slice(i, i + 3).replace(/T/g, 'U');
+          if (start < 0) {
+            if (codon === 'AUG') start = i;
+            continue;
           }
+          var meaning = codonMeaning(codon);
+          if (meaning === '?') { start = -1; continue; }
+          if (meaning !== '*') continue;
+          var end = i + 3, fragment = s.slice(start, end);
+          orfs.push({frame: strand + (f + 1), ntStart: strand === '+' ? start + 1 : n - end + 1,
+            ntEnd: strand === '+' ? end : n - start, dna: fragment, protein: Bio.translate(fragment).protein});
+          start = -1;
         }
       }
     });
@@ -157,7 +184,7 @@
       if (b === 'G' || b === 'C' || b === 'S') gc++;
       else if (b === 'A' || b === 'T' || b === 'U' || b === 'W') at++;
     }
-    var denom = gc + at; return denom ? gc / denom : 0;
+    var denom = gc + at; return denom ? gc / denom : NaN;
   };
   Bio.ssDnaMW = function (seq) {
     var c = Bio.composition(Bio.reverseTranscribe(seq));
@@ -176,10 +203,16 @@
   function isSelfComplementary(s) { return s.length > 0 && s === Bio.reverseComplement(s); }
 
   Bio.tmNearestNeighbor = function (seq, oligoNM, naMM) {
-    var s = Bio.reverseTranscribe(Bio.lettersOnly(seq));
-    var n = s.length, clean = /^[ACGT]+$/.test(s);
-    if (n < 2 || !clean) return { tm: NaN, valid: false, n: n, reason: n < 2 ? 'need >= 2 nt' : 'non-ACGT characters' };
-    var oligo = (oligoNM > 0 ? oligoNM : 250) * 1e-9, na = (naMM > 0 ? naMM : 50) * 1e-3;
+    var s;
+    try { s = Bio.sequence(seq); } catch (err) { return {valid: false, tm: NaN, reason: err.message}; }
+    var n = s.length;
+    if (n < 2 || !/^[ACGT]+$/.test(s)) return {tm: NaN, valid: false, n: n, reason: 'Use at least two unambiguous DNA bases (A/C/G/T).'};
+    if (oligoNM === undefined) oligoNM = 250;
+    if (naMM === undefined) naMM = 50;
+    if (!(+oligoNM > 0 && +naMM > 0 && Number.isFinite(+oligoNM) && Number.isFinite(+naMM))) {
+      return {valid: false, tm: NaN, reason: 'Enter positive finite strand and sodium concentrations.'};
+    }
+    var oligo = oligoNM * 1e-9, na = naMM * 1e-3;
     var dH = 0, dS = 0;
     for (var i = 0; i < n - 1; i++) { var p = NN[s.substr(i, 2)]; dH += p[0]; dS += p[1]; }
     [s[0], s[n - 1]].forEach(function (b) { var t = (b === 'G' || b === 'C') ? INIT_GC : INIT_AT; dH += t[0]; dS += t[1]; });

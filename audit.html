@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Node audit · Worst Toolkit</title>
+  <style>
+    :root { color-scheme:light dark; font:16px/1.55 "Segoe UI",Arial,sans-serif; }
+    body { max-width:62rem; margin:0 auto; padding:1.4rem clamp(1rem,4vw,3rem) 4rem; }
+    h1,h2,h3 { line-height:1.22; } h2 { margin:2rem 0 .4rem; padding-bottom:.35rem; border-bottom:2px solid #8092a3; }
+    h3 { font-size:1.03rem; margin:0; } p { margin:.35rem 0 .7rem; }
+    a { color:#225887; } nav { font-size:.93rem; } section article { padding:.8rem 0; border-bottom:1px solid #adb8c2; }
+    article p { margin:.25rem 0; } code { font-size:.95em; overflow-wrap:anywhere; }
+    @media(prefers-color-scheme:dark) { a { color:#abcff2; } }
+    @media print { body { padding:0; font-size:10pt; } nav { display:none; } article { break-inside:avoid; } }
+  </style>
+</head>
+<body>
+<nav aria-label="Site"><a href="index.html#/">Worst Toolkit</a> / Methods and checks</nav>
+<main>
+<h1>Node audit</h1>
+<p>Reviewed 30 November 2026. The audit covers the 17 directory tools and both workflow-only nodes. Each entry gives the intended use, a check on the result and the assumption that matters when interpreting it.</p>
+<section>
+<h2>Sequences</h2>
+<article><h3>Sequence Converter</h3><p>Transcribe, translate or change orientation. All 64 standard codons were checked. <code>ATGGCNTAR</code> gives <code>MA*</code>, two residues and a stop. A codon with several possible translations gives X. Translation starts at base 1. Back-translation chooses one representative codon per standard residue. A single FASTA header is removed before calculation. <a href="https://www.ncbi.nlm.nih.gov/Taxonomy/Utils/wprintgc.cgi">NCBI genetic codes</a> · <a href="https://www.ncbi.nlm.nih.gov/genbank/fastaformat/">NCBI FASTA format</a></p></article>
+<article><h3>ORF Finder &amp; Reading Frames</h3><p>Inspect six translations and the longest complete candidate ORF. <code>TTATTTCAT</code> gives <code>MK*</code> in frame −1 at forward-input bases 1–9. The scan uses a linear fragment, standard code and ATG initiation. It skips nested starts and interrupts a candidate at an ambiguous codon that might be a stop. The reported flanks need biological annotation before they can be called UTRs. <a href="https://www.ncbi.nlm.nih.gov/orffinder/">NCBI ORFfinder search options</a></p></article>
+<article><h3>Sequence Stats</h3><p>Count nucleotides and inspect composition. For <code>GSWN</code>, two of the three bases with known GC class count as GC, giving 66.7%. All-N input has undefined GC. The absolute mass estimate assumes an unmodified, single-stranded DNA oligo with free ends. <code>ACGT</code> gives approximately 1,174 g/mol. U-containing and ambiguous sequences omit this estimate. <a href="https://iubmb.qmul.ac.uk/misc/naseq.html">IUBMB nucleotide symbols</a></p></article>
+<article><h3>Primer Tm Calculator</h3><p>Estimate melting temperature for a perfectly matched DNA duplex. The published Biopython example gives 60.32 °C at 50 nM total strands and 50 mM sodium, displayed here as 60.3 °C. The model uses SantaLucia DNA parameters, a symmetry term and monovalent-salt entropy correction. Enter the sum of the concentrations for two equimolar complementary strands. The estimate excludes Mg²⁺, dNTPs, additives and mismatches. <a href="https://doi.org/10.1073/pnas.95.4.1460">SantaLucia 1998</a> · <a href="https://biopython.org/docs/latest/api/Bio.SeqUtils.MeltingTemp.html">Biopython numerical example</a></p></article>
+<article><h3>Sequence Find</h3><p>Browse all motif positions, including overlaps. A 12,000-base string of A contains 11,999 forward matches for AA. IUPAC symbols match if their possible bases overlap, so zero mismatches can mean a possible match at an ambiguous base. Hits are counted per strand. A palindrome can therefore count twice at one locus. Navigation covers the first 25,000 hits and the text list covers the first 1,000. <a href="https://iubmb.qmul.ac.uk/misc/naseq.html">IUBMB ambiguity codes</a></p></article>
+<article><h3>Grab Flanking</h3><p>Extract one selected hit and its neighboring bases. In <code>AAGACTTCC</code>, the query <code>AGTC</code> hits bases 3–6 on the minus strand. With flank lengths 2 and 1, query orientation yields <code>GA<strong>AGTC</strong>T</code>. Forward-reference orientation yields <code>AA<strong>GACT</strong>T</code>. The coordinates for the match stay 3–6. The audit covered asymmetric and clipped flanks, both paste directions and both output directions. Pasted coordinates are local. Reference searches use named hg38 or T2T-CHM13v2.0 indices on demand, with up to 200 results loaded. Longer intervals depend on the UCSC service. <a href="https://gggenome.dbcls.jp/">GGGenome</a> · <a href="https://genome.ucsc.edu/goldenPath/help/api.html">UCSC API coordinates</a></p></article>
+<article><h3>Degenerate Base Finder/Replacer</h3><p>Find ambiguous positions before changing them. <code>ATGGCNTAR</code> contains two, N at base 6 and R at base 9. Unsupported symbols now produce an error. Removing ambiguity codes changes downstream coordinates and may change a reading frame. The reported positions refer to the original sequence. <a href="https://iubmb.qmul.ac.uk/misc/naseq.html">IUBMB nucleotide symbols</a></p></article>
+<article><h3>Join Sequences</h3><p>Concatenate two inputs in the selected order. Cleaned FASTA records containing AT and GC with a vertical-bar separator give <code>AT|GC</code>, length 5. The separator is inserted only between two nonempty parts. Raw mode preserves supplied text and the length includes separator characters.</p></article>
+</section>
+<section>
+<h2>Bench calculations</h2>
+<article><h3>Dilution Calculator</h3><p>Solve any one missing quantity in C₁V₁ = C₂V₂. Diluting a stock of 100 to 20 in a final volume of 200 requires 40 volume units of stock and 160 of diluent. All four solve directions were checked. Requested concentration increases, negative values and undefined divisions suppress the result. Use one concentration unit and one volume unit throughout.</p></article>
+<article><h3>Ligation Calculator</h3><p>Convert a specified insert-to-vector molar ratio to a dsDNA insert mass. A 50 ng, 4,000 bp vector and 1,000 bp insert at 3:1 give 37.5 ng of insert. Both lengths must be positive whole base pairs. The choice of ratio is an experimental input. <a href="https://www.neb.com/en/tools-and-resources/usage-guidelines/cloning-guide">NEB worked example</a></p></article>
+<article><h3>DNA Mass ⇄ Moles</h3><p>Estimate amount from length using the displayed average molar masses. At 100 bp or nt, 1 pmol corresponds to 65 ng of dsDNA, 33 ng of ssDNA or 34 ng of ssRNA under the tool’s factors. Both conversion directions were checked. Exact masses depend on base composition, chemistry and terminal groups. <a href="https://www.neb.com/en/tools-and-resources/usage-guidelines/nucleic-acid-data">NEB nucleic acid data</a></p></article>
+<article><h3>Gibson / NEBuilder Assembly</h3><p>Convert user-selected fragment amounts to masses and stock volumes. The example inputs total 3.90 µL of DNA. A 1.95 µL DNA-volume cap halves both amounts and preserves their ratio. Missing lengths block the recipe. A volume cap requires every stock concentration. Starting molar amounts are editable examples. Consult the protocol for the actual product and fragment count. <a href="https://www.neb.com/protocols/nebuilder-hifi-dna-assembly-reaction-protocol">NEBuilder product protocol</a></p></article>
+<article><h3>Master Mix Calculator</h3><p>Scale a complete per-reaction recipe. Two components at 5 and 1 µL for 10 reactions plus 5% give 52.5 and 10.5 µL, totaling 63 µL. Switching to extra reactions shows 0.5 and preserves the volume. Empty rows are allowed. A partially filled row or invalid volume blocks the total and identifies the row.</p></article>
+</section>
+<section>
+<h2>Text and workflow utilities</h2>
+<article><h3>Clean Sequence / Text</h3><p>The Single FASTA preset turns <code>&gt;name</code> followed by numbered lines <code>1 aC T</code> and <code>4 gg</code> into <code>ACTGG</code>. Additional records are rejected. Flattening a FASTA header into letters now prompts for header removal. Custom mode is a general text formatter and can remove meaningful punctuation such as alignment gaps.</p></article>
+<article><h3>Find &amp; Replace</h3><p>Edit literal text or apply a JavaScript regular expression. Replacing the literal period in <code>a.a</code> with <code>$&amp;</code> gives <code>a$&amp;a</code> and one replacement. Regex mode uses JavaScript replacement syntax. The tool performs text substitutions without inferring codon boundaries.</p></article>
+<article><h3>Compare Texts</h3><p>Identify changed text between two matching ends. <code>ACGTA</code> and <code>ATGCA</code> share a one-character prefix and suffix, yielding 40%. The interior G is excluded. Use a sequence alignment tool when you need biological percent identity across several changes.</p></article>
+<article><h3>Scratchpad</h3><p>Mark up text while working and emit a plain-text copy. Bold AC, a line break and GT produce the two lines AC and GT. Formatting is visual and has no meaning in downstream calculations.</p></article>
+<article><h3>Text / Sequence Input</h3><p>Supply one reusable string to several nodes. The two-node starter example passes the literal input into Sequence Find and produces the two expected hits. This node preserves its input, including line breaks. Sequence-aware tools interpret the text downstream.</p></article>
+<article><h3>Note</h3><p>Annotate the workflow and anchor a comment beside a node. Notes take part in layout and have no calculation ports. Use Scratchpad when the text needs to flow into another tool.</p></article>
+</section>
+<h2>Node organization</h2>
+<p>Keep Sequence Find and Grab Flanking separate. The first answers “where are all the matches?” and the second returns bases for one selected match with an explicit strand convention. Cleanup presets already combine numbering, whitespace and case changes. The audit identified no need for an additional node.</p>
+</main>
+</body>
+</html>
